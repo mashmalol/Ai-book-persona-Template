@@ -1,0 +1,48 @@
+# AI Book Persona Template
+
+A reusable React/Vite starter for building a book-grounded AI persona. The book, persona instructions, source files, and chapter topics are configuration—not bundled content.
+
+## Screenshot
+
+![Book Persona Template app](./persona-screenshot.png)
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+The chat uses OpenRouter directly from the browser. Add a spend-capped API key in the app; the key is held in page memory and cleared on reload.
+
+## Configure a book and persona
+
+Edit [`src/persona.js`](./src/persona.js):
+
+- Set `name`, `role`, and `bookTitle`.
+- Write the persona's `systemPrompt` and `welcomeMessage`.
+- Add discussion starters in `suggestedPrompts`.
+- Add chapter/topic cards under `subjectGroups`. Each subject can include a `title`, `summary`, `description`, and optional PDF `page`.
+- Add local PDF reader entries to `sources`, using a file path under `public/`, for example `{ id: "main", label: "Book", title: "Your Book", file: "/book.pdf" }`.
+
+The starter contains no book, author portrait, source PDF, or generated book index.
+
+## Optional local book search
+
+Install `pdftotext` (Poppler), place a searchable PDF at `public/book.pdf`, and generate a local TF-IDF index:
+
+```bash
+npm run index:persona
+```
+
+Or pass a different PDF path:
+
+```bash
+npm run index:persona -- public/another-book.pdf
+```
+
+Then set `sourceIndex: "/persona-vector-index.json"` in `src/persona.js`. The generated PDF and index are git-ignored to avoid accidentally committing copyrighted or private source material. Scanned PDFs need OCR before indexing.
+
+## Repository
+
+This project is hosted at [mashmalol/Ai-book-persona-Template](https://github.com/mashmalol/Ai-book-persona-Template).
