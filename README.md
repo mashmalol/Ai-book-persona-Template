@@ -15,6 +15,12 @@ npm run dev
 
 The chat uses OpenRouter directly from the browser. Add a spend-capped API key in the app; the key is held in page memory and cleared on reload.
 
+## Interface details
+
+- The welcome screen shows a `CrystalizedBall` hero rendered with WebGL (`ogl`) in `src/CrystalizedBall.jsx`; adjust its `preset`, `color`, and `size` in `src/App.jsx`.
+- Page brightness is a `ScrubField` chip at the bottom of the sidebar (`src/ScrubField.jsx`). Drag it or click to type a value; the range is 40–100% and the default is 100%.
+- The header nav is a `PillNav` (`src/PillNav.jsx`) with New / Topics / Source / OCR actions; it folds into a menu button when the header runs out of room.
+
 ## Configure a book and persona
 
 Edit [`src/persona.js`](./src/persona.js):

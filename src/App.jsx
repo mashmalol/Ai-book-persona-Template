@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { getSystemPrompt, persona } from "./persona";
 import { getRelevantSourceContext, loadPersonaIndex } from "./personaSearch";
 import PromptBar from "./PromptBar";
+import CrystalizedBall from "./CrystalizedBall";
+import ScrubField from "./ScrubField";
+import PillNav from "./PillNav";
 
 const BrandGlyph = ({ size = 24 }) => (
   <svg
@@ -96,6 +99,7 @@ export default function App() {
   const [ocrContext, setOcrContext] = useState("");
   const [ocrProgress, setOcrProgress] = useState({ percent: 0, label: "" });
   const [selectedSourceId, setSelectedSourceId] = useState(persona.sources[0]?.id ?? "");
+  const [brightness, setBrightness] = useState(100);
   const endRef = useRef(null);
   const abortRef = useRef(null);
   const ocrInputRef = useRef(null);
@@ -317,6 +321,17 @@ export default function App() {
     send(`Explain "${subject.title}" from ${chapter} in ${persona.bookTitle}. ${subject.summary}`);
   };
 
+  const headerNavItems = [
+    { label: "New", ariaLabel: "New conversation", action: reset },
+    ...(hasSubjects
+      ? [{ label: "Topics", ariaLabel: "Book topics", action: () => setSourceMapOpen(true) }]
+      : []),
+    ...(selectedSource
+      ? [{ label: "Source", ariaLabel: "Read source", action: () => setPdfOpen(true) }]
+      : []),
+    { label: "OCR", ariaLabel: "OCR document", action: () => setOcrOpen(true) },
+  ];
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -370,6 +385,24 @@ export default function App() {
             </div>
           </button>
         ) : null}
+
+        <div className="sidebar-display">
+          <p>Page brightness</p>
+          <ScrubField
+            label="Bright"
+            suffix="%"
+            value={brightness}
+            defaultValue={100}
+            min={40}
+            max={100}
+            step={1}
+            size="md"
+            accent="#d7cbb3"
+            chipColor="#303330"
+            showDirty
+            onChange={setBrightness}
+          />
+        </div>
       </aside>
 
       <section className="conversation">
@@ -395,23 +428,20 @@ export default function App() {
             </div>
           </div>
           <div className="header-actions">
-            <div className="persona-dock" role="toolbar" aria-label="Persona actions">
-              <button type="button" onClick={reset} aria-label="New conversation" title="New conversation">
-                <Icon name="reset" size={16} />
-              </button>
-              {hasSubjects ? (
-                <button type="button" onClick={() => setSourceMapOpen(true)} aria-label="Open book topics" title="Book topics">
-                  <Icon name="book" size={16} />
-                </button>
-              ) : null}
-              {selectedSource ? (
-                <button type="button" onClick={() => setPdfOpen(true)} aria-label="Open book source" title="Read source">
-                  <span aria-hidden="true">PDF</span>
-                </button>
-              ) : null}
-              <button type="button" onClick={() => setOcrOpen(true)} aria-label="Open OCR tool" title="OCR document">
-                OCR
-              </button>
+            <div className="header-nav">
+              <PillNav
+                items={headerNavItems}
+                activeHref=""
+                indicator="none"
+                itemStyle="plain"
+                hoverEffect="glide"
+                size="sm"
+                theme="light"
+                surface="glass"
+                barColor="rgba(255, 255, 255, 0.72)"
+                ariaLabel="Book tools"
+                onItemClick={(item) => item.action?.()}
+              />
             </div>
             {apiKey ? (
               <button className="key-button connected" type="button" onClick={clearKey} title="Clear API key">
@@ -426,6 +456,19 @@ export default function App() {
         </header>
 
         <div className="messages" aria-live="polite">
+          {messages.length === 1 ? (
+            <div className="persona-hero">
+              <CrystalizedBall
+                preset="solar"
+                color="#d8a24a"
+                theme="dark"
+                size={0.82}
+                particleCount={9000}
+                hoverStrength={0.8}
+                className="persona-hero-ball"
+              />
+            </div>
+          ) : null}
           {messages.map((message) => (
             <article className={`message ${message.role}`} key={message.id}>
               {message.role === "assistant" ? (
@@ -689,6 +732,12 @@ export default function App() {
           </section>
         </div>
       ) : null}
+
+      <div
+        className="page-dim"
+        style={{ opacity: (100 - brightness) / 100 }}
+        aria-hidden="true"
+      />
     </main>
   );
 }
