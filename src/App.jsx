@@ -89,9 +89,16 @@ export default function App() {
   const [apiError, setApiError] = useState("");
   const [sourceMapOpen, setSourceMapOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [ocrOpen, setOcrOpen] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrError, setOcrError] = useState("");
+  const [ocrResult, setOcrResult] = useState(null);
+  const [ocrContext, setOcrContext] = useState("");
+  const [ocrProgress, setOcrProgress] = useState({ percent: 0, label: "" });
   const [selectedSourceId, setSelectedSourceId] = useState(persona.sources[0]?.id ?? "");
   const endRef = useRef(null);
   const abortRef = useRef(null);
+  const ocrInputRef = useRef(null);
   const selectedSource =
     persona.sources.find((source) => source.id === selectedSourceId) ?? persona.sources[0];
   const hasSubjects = persona.subjectGroups.some((group) => group.subjects.length > 0);
@@ -155,6 +162,12 @@ export default function App() {
           const detail = error instanceof Error ? error.message : "The index could not be loaded.";
           setApiError(`Book search is unavailable: ${detail}`);
         }
+      }
+      if (ocrContext) {
+        sourceContext = [
+          sourceContext,
+          `Text extracted with Indra OCR:\n\n${ocrContext}`,
+        ].filter(Boolean).join("\n\n").slice(0, 24000);
       }
 
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -242,6 +255,62 @@ export default function App() {
     setMessages(initialMessages);
     setApiError("");
     setBusy(false);
+    setOcrContext("");
+    setOcrResult(null);
+    setOcrError("");
+  };
+
+  const runOcr = async (file) => {
+    if (!file) return;
+    setOcrBusy(true);
+    setOcrError("");
+    setOcrResult(null);
+    setOcrProgress({ percent: 3, label: "Uploading document" });
+
+    try {
+      const response = await fetch("/api/ocr", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-OCR-Filename": encodeURIComponent(file.name),
+          Accept: "text/event-stream",
+        },
+        body: file,
+      });
+      if (!response.ok) {
+        const payload = await response.json();
+        throw new Error(payload.error || "The document could not be processed.");
+      }
+      if (!response.body) throw new Error("The OCR server returned no progress stream.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+
+        for (const part of parts) {
+          const eventLine = part.split("\n").find((line) => line.startsWith("event: "));
+          const dataLine = part.split("\n").find((line) => line.startsWith("data: "));
+          if (!eventLine || !dataLine) continue;
+          const event = eventLine.slice(7);
+          const payload = JSON.parse(dataLine.slice(6));
+          if (event === "progress") setOcrProgress(payload);
+          if (event === "error") throw new Error(payload.error);
+          if (event === "complete") setOcrResult(payload);
+        }
+      }
+    } catch (error) {
+      setOcrError(error instanceof Error ? error.message : "The document could not be processed.");
+    } finally {
+      setOcrBusy(false);
+      if (ocrInputRef.current) ocrInputRef.current.value = "";
+    }
   };
 
   const openSubject = (subject, chapter) => {
@@ -340,6 +409,9 @@ export default function App() {
                   <span aria-hidden="true">PDF</span>
                 </button>
               ) : null}
+              <button type="button" onClick={() => setOcrOpen(true)} aria-label="Open OCR tool" title="OCR document">
+                OCR
+              </button>
             </div>
             {apiKey ? (
               <button className="key-button connected" type="button" onClick={clearKey} title="Clear API key">
@@ -489,6 +561,93 @@ export default function App() {
                 </button>
               ))}
             </div>
+          </section>
+        </div>
+      ) : null}
+
+      {ocrOpen ? (
+        <div className="ocr-backdrop" role="presentation" onMouseDown={() => {
+          if (!ocrBusy) setOcrOpen(false);
+        }}>
+          <section
+            className="ocr-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ocr-modal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="ocr-modal-header">
+              <div>
+                <p>Indra OCR</p>
+                <h2 id="ocr-modal-title">Extract document text</h2>
+              </div>
+              <button type="button" onClick={() => {
+                if (!ocrBusy) setOcrOpen(false);
+              }} aria-label="Close OCR tool">×</button>
+            </header>
+
+            <input
+              ref={ocrInputRef}
+              className="ocr-file-input"
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp"
+              onChange={(event) => runOcr(event.target.files?.[0])}
+            />
+            <button
+              type="button"
+              className="ocr-dropzone"
+              onClick={() => ocrInputRef.current?.click()}
+              disabled={ocrBusy}
+            >
+              {ocrBusy ? (
+                <>
+                  <strong>{ocrProgress.label || "Reading document…"}</strong>
+                  <div className="ocr-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={ocrProgress.percent}>
+                    <span style={{ width: `${ocrProgress.percent}%` }} />
+                  </div>
+                  <b className="ocr-progress-value">{ocrProgress.percent}%</b>
+                </>
+              ) : (
+                <>
+                  <strong>Choose PDF or image</strong>
+                  <span>PDF, PNG, JPG, TIFF, BMP or WebP · 100 MB max</span>
+                </>
+              )}
+            </button>
+
+            {ocrError ? <p className="ocr-error" role="alert">{ocrError}</p> : null}
+
+            {ocrResult ? (
+              <div className="ocr-result">
+                <div className="ocr-result-head">
+                  <strong>{ocrResult.filename}</strong>
+                  {ocrContext === ocrResult.text ? <span>Added to chat</span> : null}
+                </div>
+                <pre>{ocrResult.text.slice(0, 5000)}{ocrResult.text.length > 5000 ? "\n…" : ""}</pre>
+                <div className="ocr-result-actions">
+                  <button
+                    type="button"
+                    className="ocr-clear"
+                    onClick={() => {
+                      setOcrContext("");
+                      setOcrResult(null);
+                    }}
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    className="ocr-use"
+                    onClick={() => {
+                      setOcrContext(ocrResult.text);
+                      setOcrOpen(false);
+                    }}
+                  >
+                    Use in chat
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}

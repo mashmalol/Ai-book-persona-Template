@@ -41,7 +41,18 @@ Or pass a different PDF path:
 npm run index:persona -- public/another-book.pdf
 ```
 
-Then set `sourceIndex: "/persona-vector-index.json"` in `src/persona.js`. The generated PDF and index are git-ignored to avoid accidentally committing copyrighted or private source material. Scanned PDFs need OCR before indexing.
+Then set `sourceIndex: "/persona-vector-index.json"` in `src/persona.js`. The generated PDF and index are git-ignored to avoid accidentally committing copyrighted or private source material.
+
+## Indra OCR for scanned PDFs
+
+The index builder automatically uses [Indra OCR](https://github.com/datalab-to/indra) when `pdftotext` finds little or no text. You can force OCR for any PDF:
+
+```bash
+python3 -m pip install indra-ocr
+npm run index:persona:ocr -- public/book.pdf
+```
+
+The first Indra run downloads its OCR models. It runs on CPU and supports PDF scans and images. Indra OCR model weights use a separate license, so review the repository's license and model terms before commercial use.
 
 ## Repository
 
