@@ -4,7 +4,7 @@ A reusable React/Vite starter for building a book-grounded AI persona. The book,
 
 ## Screenshot
 
-![Book Persona Template app](./persona-screenshot.png)
+![Book Persona Template app: glowing orb welcome hero, header pill nav, and page brightness control](./persona-screenshot.png)
 
 ## Run locally
 
